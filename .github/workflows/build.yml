@@ -1,0 +1,86 @@
+# Kiekvienas pakeitimas: surinkimas ir testai tikrame Windows. Žyma vX.Y.Z: dar ir pasirašymas (jei sukonfigūruotas) bei leidimas.
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      artifact: ${{ steps.up.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with: { go-version-file: go.mod, cache: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22 }
+      - run: sudo apt-get update -q && sudo apt-get install -yq binutils-mingw-w64-x86-64
+      - id: v
+        run: |
+          V=0.0.2
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then V=${GITHUB_REF_NAME#v}; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - run: npm ci && npm audit && npm run build
+        working-directory: ui
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+        env: { GOOS: windows, GOFLAGS: -mod=mod }
+        continue-on-error: true
+      - run: |
+          mkdir out test
+          ./build.sh "$V" out/MDLite.exe
+          ./build.sh 0.0.1 test/old.exe "-X main.releaseAPI=http://127.0.0.1:8765/latest -X main.assetBase=http://127.0.0.1:8765/"
+          GOOS=windows GOARCH=amd64 go test -mod=vendor -c -o test/unit.exe .
+        env: { V: '${{ steps.v.outputs.version }}' }
+      - id: up
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: MDLite, path: out/MDLite.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: tests, path: test/ }
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    env: { PYTHONUTF8: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - run: tests\unit.exe "-test.v"
+      - run: pip install playwright==1.55.0
+      - run: python tests/windows_e2e.py MDLite/MDLite.exe tests/old.exe ${{ needs.build.outputs.version }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: screenshots, path: 'e2e/*.png' }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: MDLite, path: out }
+      - name: SignPath
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs.artifact }}
+          wait-for-completion-timeout-in-seconds: 10800
+          output-artifact-directory: out
+          parameters: |
+            version: ${{ toJSON(needs.build.outputs.version) }}
+      - run: |
+          cd out && sha256sum MDLite.exe | tee SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" MDLite.exe SHA256SUMS --verify-tag --title "MDLite $V" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          V: ${{ needs.build.outputs.version }}

@@ -337,10 +337,10 @@ window.__changed = d => {
   if (!dirty) return take();
   say('Failą pakeitė kita programa, o čia yra neįrašytų pakeitimų.', ['Įkelti iš disko', take], ['Palikti mano', hush]);
 };
-function say(t, a, b) {
+function say(t, a, b, wait) {
   note.hidden = false;
   note.firstElementChild.textContent = t;
-  for (const [el, x] of [[$('noteA'), a || (b ? null : ['Gerai', hush])], [$('noteB'), b]]) { el.hidden = !x; if (x) { el.textContent = x[0]; el.onclick = x[1]; } }
+  for (const [el, x] of [[$('noteA'), a || (b || wait ? null : ['Gerai', hush])], [$('noteB'), b]]) { el.hidden = !x; if (x) { el.textContent = x[0]; el.onclick = x[1]; } }
 }
 const hush = () => { note.hidden = true; };
 
@@ -449,6 +449,35 @@ const closeFind = () => { if (find.hidden) return; find.hidden = true; CSS.highl
 fIn.addEventListener('input', () => { cur = 0; search1(0); reveal(); });
 find.addEventListener('click', e => { const d = e.target.dataset?.d; if (d === '0') closeFind(); else if (d) search1(+d); });
 
+// ---------- atnaujinimas (jungiamasi tik į github.com ir tik vartotojui sutikus)
+let ver = '';
+const REL = 'https://github.com/teibaz/md_light_editor/releases';
+const setAuto = v => { store.set('auto', v); };
+async function update(manual) {
+  store.set('checked', Date.now());
+  if (manual) say('Tikrinama…', null, null, true);
+  const r = await call('updateCheck');
+  if (!r || r.err) { if (manual) say('Patikrinti nepavyko: ' + (r?.err || '')); return; }
+  if (!r.newer) { if (manual) say(`Turite naujausią versiją (${ver}).`); return; }
+  say(`Yra nauja MDLite versija ${r.version} (dabar ${ver}).`, ['Atnaujinti', async () => {
+    if (!await safe()) return;
+    say('Atsisiunčiama ir tikrinama…', null, null, true);
+    const e = await call('updateInstall');
+    if (e) return say('Atnaujinti nepavyko: ' + e + '.', ['Atsisiųsti rankiniu būdu', () => { hush(); call('external', { path: REL }); }], ['Užverti', hush]);
+    if (await safe()) call('restart'); else say('Nauja versija įdiegta. Ji įsijungs kitą kartą paleidus programą.');
+  }], ['Vėliau', hush]);
+}
+async function updates() {
+  ver = await call('version') || '';
+  const was = store.get('ver', '');
+  store.set('ver', ver);
+  if (was && was !== ver) say(`MDLite atnaujinta iki ${ver}.`, ['Kas naujo', () => { hush(); call('external', { path: `${REL}/tag/v${ver}` }); }], ['Gerai', hush]);
+  const auto = store.get('auto', null);
+  if (!note.hidden) return;
+  if (auto === null) say('Ar automatiškai tikrinti, ar yra nauja MDLite versija? Kartą per dieną bus kreipiamasi į github.com.', ['Taip', () => { setAuto(true); hush(); update(); }], ['Ne', () => { setAuto(false); hush(); }]);
+  else if (auto && Date.now() - store.get('checked', 0) > 20 * 36e5) update();
+}
+
 // ---------- meniu ir nustatymai
 function applyTheme() {
   document.documentElement.dataset.theme = theme === 'auto' ? (dark.matches ? 'dark' : 'light') : theme;
@@ -473,7 +502,8 @@ function showMenu() {
     ['Tamsi tema', '', () => { theme = 'dark'; store.set('theme', theme); applyTheme(); }, theme === 'dark'],
     ['Laužyti ilgas kodo eilutes', '', () => { wrap = !wrap; store.set('wrap', wrap); ed.dispatch({ effects: wrapC.reconfigure(wrap ? EditorView.lineWrapping : []) }); }, wrap],
     ['Enter visada pradeda naują eilutę', '', () => { breaks = !breaks; store.set('breaks', breaks); setBase(); stale = true; if (mode !== 'source') render(); }, breaks], null,
-    ['Atidaryti .md failus su MDLite…', '', () => assoc(true)], ['Pašalinti .md susiejimą', '', () => assoc(false)],
+    ['Atidaryti .md failus su MDLite…', '', () => assoc(true)], ['Pašalinti .md susiejimą', '', () => assoc(false)], null,
+    ['Tikrinti atnaujinimus', ver, () => update(true)], ['Tikrinti automatiškai', '', () => setAuto(!store.get('auto', false)), !!store.get('auto', false)],
   ];
   menu.textContent = '';
   for (const it of items) {
@@ -523,9 +553,8 @@ addEventListener('drop', async e => {
 setRatio(store.get('ratio', .5)); setSize(size); applyTheme(); title(); position();
 setMode(store.get('mode', 'view'));
 call('ready').then(d => {
-  if (d) return load(d);
-  doc.innerHTML = '';
-  setMode('split');
+  if (d) load(d); else setMode('split');
+  setTimeout(updates, 800);
 });
 // Be šito dešiniojo pelės klavišo meniu „Atnaujinti“ galėtų išmesti neįrašytą tekstą.
 addEventListener('contextmenu', e => { if (!e.target.closest('.cm-content,input') && getSelection().isCollapsed && !e.target.closest('#doc img')) e.preventDefault(); });

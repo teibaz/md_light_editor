@@ -1,0 +1,27 @@
+1 ICON "app.ico"
+1 24 "app.manifest"
+1 VERSIONINFO
+FILEVERSION VER_NUM
+PRODUCTVERSION VER_NUM
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "MDLite open source project"
+      VALUE "FileDescription", "MDLite"
+      VALUE "FileVersion", VER_STR
+      VALUE "InternalName", "MDLite"
+      VALUE "LegalCopyright", "MIT License, (c) 2026 teibaz"
+      VALUE "OriginalFilename", "MDLite.exe"
+      VALUE "ProductName", "MDLite"
+      VALUE "ProductVersion", VER_STR
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

@@ -34,6 +34,7 @@ const (
 	csp      = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https: http: data: blob:; media-src 'self' https: http: data:; form-action 'none'; base-uri 'none'; frame-src 'none'"
 	wmQueue  = wmApp + 1 // žinutės iš puslapio
 	wmChange = wmApp + 2 // failas pakeistas diske
+	wmDone   = wmApp + 3 // baigtas darbas fone
 )
 
 type request struct {
@@ -70,6 +71,7 @@ var (
 	st      state
 	dataDir string
 	queue   []request
+	done    chan func() = make(chan func(), 16)
 
 	mu       sync.Mutex // saugo curPath ir curStat (juos skaito stebėjimo gija)
 	curPath  string
@@ -148,6 +150,7 @@ func main() {
 	web.Focus()
 
 	go watch()
+	go cleanOld()
 	messageLoop()
 }
 
@@ -295,8 +298,23 @@ func drain() {
 	for len(queue) > 0 {
 		r := queue[0]
 		queue = queue[1:]
-		reply(r.ID, handle(r))
+		switch r.Op { // tinklo darbai – fone, kad langas nesustingtų
+		case "updateCheck":
+			background(r.ID, func() any { return checkUpdate() })
+		case "updateInstall":
+			background(r.ID, func() any { return installUpdate() })
+		default:
+			reply(r.ID, handle(r))
+		}
 	}
+}
+
+func background(id int, f func() any) {
+	go func() {
+		v := f()
+		done <- func() { reply(id, v) }
+		post(wmDone)
+	}()
 }
 
 func reply(id int, v any) {
@@ -395,6 +413,20 @@ func handle(r request) any {
 			return err.Error()
 		}
 		return ""
+	case "version":
+		return version
+	case "restart":
+		mu.Lock()
+		p := curPath
+		mu.Unlock()
+		dirty = false
+		saveState()
+		if p != "" {
+			spawn(p)
+		} else {
+			spawn()
+		}
+		post(wmClose)
 	case "quit":
 		dirty = false
 		post(wmClose)

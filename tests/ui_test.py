@@ -9,7 +9,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a): pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
 U=f'http://127.0.0.1:{srv.server_port}/index.html'
-MOCK='''window.LOG=[];window.ANS={confirm:7,ask:6};window.chrome=window.chrome||{};window.DOC=%s;
+MOCK='''window.LOG=[];window.ANS={confirm:7,ask:6,version:'1.0.0',updateCheck:{version:'1.2.0',newer:true},updateInstall:''};window.chrome=window.chrome||{};window.DOC=%s;
 Object.defineProperty(window.chrome,'webview',{value:{postMessage(m){m=JSON.parse(m);LOG.push(m);let r=null;
 if(m.op=='ready')r=DOC; else if(m.op=='save'||m.op=='saveAs')r=window.CONFLICT&&!m.force?{conflict:true}:{path:m.op=='save'?DOC.path:'C:\\\\n.md',name:'n.md',eol:m.eol,enc:m.enc};
 else if(m.op=='link')r={path:'C:\\\\d\\\\kitas.md'}; else if(m.op=='openPath')r={path:m.path,name:'kitas.md',text:'# Kitas\\n',eol:'\\n',enc:'UTF-8'};
@@ -25,6 +25,8 @@ with sync_playwright() as p:
         g.add_init_script(MOCK%doc(t)); g.goto(U); g.wait_for_timeout(500); g.errs=errs; return g
     g=page(T); g.wait_for_timeout(3500)
     q=lambda s:g.evaluate(s)
+    ok('asks consent first',q("!note.hidden && LOG.every(m=>!m.op.startsWith('update'))")); g.click('#noteA'); g.wait_for_timeout(200)
+    ok('offers update',q("note.innerText").find('1.2.0')>0); g.click('#noteA'); g.wait_for_timeout(300); ok('installs+restarts',q("LOG.slice(-3).map(m=>m.op).join()").endswith('updateInstall,restart'),q("LOG.slice(-3).map(m=>m.op)")); g.evaluate("note.hidden=true")
     ok('mode view default',q("document.body.dataset.mode")=='view')
     ok('mermaid svgs',q("document.querySelectorAll('.mermaid-box svg').length")==4,q("[...document.querySelectorAll('.mermaid-box')].map(e=>e.textContent.slice(0,90))"))
     ok('no xss',q("window.PWN")is None and q("!document.querySelector('#doc [onerror],#doc script,#doc a[href^=javascript]')"))

@@ -142,6 +142,9 @@ func wndProc(h uintptr, m uint32, w, l uintptr) uintptr {
 	case wmQueue:
 		drain()
 		return 0
+	case wmDone:
+		(<-done)()
+		return 0
 	case wmChange:
 		fileChanged()
 		return 0
