@@ -10,7 +10,7 @@ Win32 langas (Go) + WebView2. Visi resursai įdėti į vieną `MDLite.exe`, inte
 
 ```sh
 cd ui && npm ci && node build.mjs && cd ..      # tik jei keičiate ui/
-go build -mod=vendor -trimpath -ldflags "-s -w -H windowsgui" -o MDLite.exe .
+go build -mod=vendor -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o MDLite.exe .
 ```
 
 - `main.go` – failai, stebėjimas, saugumas; `win.go` – langas, dialogai, .md susiejimas; `text.go` – koduotės
