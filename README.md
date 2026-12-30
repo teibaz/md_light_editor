@@ -1,26 +1,49 @@
 # MDLite
 
-Lengvas Markdown skaitytuvas ir redaktorius, skirtas Windows (x64). Paruošta programa: [`release/MDLite.exe`](release/MDLite.exe).
+A lightweight Markdown reader and editor for Windows (x64): one small `.exe`, no installer, works offline.
+View, source and side-by-side modes with live preview, Mermaid diagrams, KaTeX math, GitHub alerts, task lists, footnotes, code highlighting, and change marks against the last saved version. The interface is in Lithuanian.
 
-Režimai: Kodas (Ctrl+1), Greta (Ctrl+2), Vaizdas (Ctrl+3). Sintaksės pavyzdys: [`examples/demo.md`](examples/demo.md).
+**Download:** [latest release](https://github.com/teibaz/md_light_editor/releases/latest) · [Code signing policy](#code-signing-policy) · [Privacy](PRIVACY.md) · [MIT license](LICENSE)
 
-Win32 langas (Go) + WebView2. Visi resursai įdėti į vieną `MDLite.exe`, interneto nereikia.
+**Uninstall:** in the `⋯` menu choose *Pašalinti .md susiejimą* (only if you associated `.md` files), then delete `MDLite.exe` and the folder `%LOCALAPPDATA%\MDLite`.
 
-## Surinkimas
+## Lietuviškai
+
+Lengvas Markdown skaitytuvas ir redaktorius: vienas `MDLite.exe`, be diegimo. Režimai: Kodas (Ctrl+1), Greta (Ctrl+2), Vaizdas (Ctrl+3). Sintaksės pavyzdys: [`examples/demo.md`](examples/demo.md).
+
+**Atnaujinimas.** Programa sutikus kartą per dieną patikrina naujausią [leidimą](https://github.com/teibaz/md_light_editor/releases) ir pasiūlo atsinaujinti. Rankiniu būdu: `⋯` → *Tikrinti atnaujinimus*. Prieš sukeičiant failą tikrinama SHA-256 suma, o jei dabartinė versija pasirašyta – ir tas pats leidėjo parašas.
+
+### Naujos versijos išleidimas
 
 ```sh
-cd ui && npm ci && node build.mjs && cd ..      # tik jei keičiate ui/
-go build -mod=vendor -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o MDLite.exe .
+git tag v1.2.3 && git push origin v1.2.3
 ```
 
-- `main.go` – failai, stebėjimas, saugumas; `win.go` – langas, dialogai, .md susiejimas; `text.go` – koduotės
+GitHub Actions (`.github/workflows/build.yml`) surenka programą, patikrina ją tikrame Windows, pasirašo (kai SignPath sukonfigūruotas) ir paskelbia leidimą. Programos jį pamato pačios.
+
+### Surinkimas
+
+```sh
+cd ui && npm ci && npm run build && cd ..   # sąsaja -> assets/
+./build.sh 1.2.3                            # reikia go ir binutils-mingw-w64-x86-64
+```
+
+- `main.go` – failai, stebėjimas, saugumas; `win.go` – langas, dialogai, .md susiejimas; `text.go` – koduotės; `update.go` – atnaujinimas
 - `ui/md.js` – sintaksė; `ui/app.js` – redaktorius, peržiūra, pakeitimų žymėjimas
 - `third_party/go-webview2` – MIT biblioteka su trimis pataisymais (pažymėti `MDLite patch`)
-- `assets/` – surinkta sąsaja (`node build.mjs` rezultatas), kad `go build` veiktų ir be Node
-- `tests/ui_test.py` – sąsajos testai naršyklėje
-- `rsrc_windows_amd64.syso` – ikona ir manifestas: `rsrc -arch amd64 -manifest app.manifest -ico app.ico -o rsrc_windows_amd64.syso`
-- `THIRD-PARTY-LICENSES.txt` – įdėtų bibliotekų licencijos
+- `tests/ui_test.py` – sąsajos testai naršyklėje; `main_test.go` ir `tests/windows_e2e.py` – testai Windows aplinkoje
+- `release/MDLite.exe` – versijos, su kuria darytas paskutinis įkėlimas, kopija; naujausia visada yra tarp [leidimų](https://github.com/teibaz/md_light_editor/releases/latest)
+- `THIRD-PARTY-LICENSES.txt` – įdėtų bibliotekų licencijos (`python3 ui/licenses.py`)
 
-## Licencija
+## Code signing policy
 
-[MIT](LICENSE). Įdėtų bibliotekų licencijos: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) (atnaujinama su `python3 ui/licenses.py`).
+Status: application to the SignPath Foundation program is being prepared; releases are not signed yet. Once approved:
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [teibaz](https://github.com/teibaz)
+- Approvers: [teibaz](https://github.com/teibaz)
+
+Only binaries built from this repository by its GitHub Actions workflow are submitted for signing, and each release is approved manually.
+
+Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user. See [PRIVACY.md](PRIVACY.md).
