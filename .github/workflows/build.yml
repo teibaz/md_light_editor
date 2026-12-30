@@ -63,20 +63,24 @@ jobs:
       - run: tests\unit.exe "-test.v"
       - run: pip install playwright==1.55.0 pillow
       - run: python tests/windows_e2e.py tests/new.exe tests/old.exe 0.0.2 MDLite/MDLite.exe
-      - name: TEMP baseline
-        if: always()
-        continue-on-error: true
-        run: python tests/windows_stress.py release/MDLite.exe 20
-      - name: stress
-        if: always()
-        run: python tests/windows_stress.py MDLite/MDLite.exe 20
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: screenshots, path: 'e2e/*.png' }
 
+  stress: # 100 paleidimų: retos atminties klaidos vienu bandymu nepasimato
+    needs: build
+    runs-on: windows-latest
+    strategy: { matrix: { part: [1, 2, 3, 4, 5] } }
+    env: { PYTHONUTF8: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: MDLite, path: out }
+      - run: python tests/windows_stress.py out/MDLite.exe 20
+
   release:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    needs: [build, test]
+    needs: [build, test, stress]
     runs-on: ubuntu-latest
     permissions: { contents: write, actions: read }
     steps:
