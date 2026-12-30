@@ -77,6 +77,8 @@ var (
 	curPath  string
 	curStat  fileStat
 	startArg string
+
+	browserArgs string // tik testų surinkimui (-X main.browserArgs)
 )
 
 type fileStat struct {
@@ -116,6 +118,9 @@ func main() {
 	hwnd = createWindow()
 	web = edge.NewChromium()
 	web.DataPath = filepath.Join(dataDir, "WebView2")
+	if browserArgs != "" {
+		web.AdditionalBrowserArgs = []string{browserArgs}
+	}
 	web.SetErrorCallback(func(err error) {
 		messageBox("Nepavyko paleisti WebView2: "+err.Error()+
 			"\n\nJei WebView2 neįdiegtas, atsisiųskite jį iš Microsoft:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703", mbIconError)

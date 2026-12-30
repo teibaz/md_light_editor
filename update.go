@@ -4,6 +4,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"debug/pe"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -145,8 +147,15 @@ func swapExe(exe string, b []byte) error {
 	}
 	defer os.Remove(next)
 	// Jei dabartinė versija pasirašyta, nauja privalo turėti galiojantį to paties leidėjo parašą.
-	if who := signer(exe); who != "" && signer(next) != who {
-		return errors.New("nauja versija nepasirašyta to paties leidėjo")
+	// Klaida tikrinant reiškia „ne“: neaiškus parašas nelaikomas nepasirašytu.
+	who, err := signer(exe)
+	if err != nil {
+		return err
+	}
+	if who != "" {
+		if got, err := signer(next); err != nil || got != who {
+			return errors.New("nauja versija nepasirašyta to paties leidėjo")
+		}
 	}
 	if err := os.Rename(exe, old); err != nil {
 		return err
@@ -173,8 +182,38 @@ func cleanOld() {
 	}
 }
 
-// signer grąžina galiojančio Authenticode parašo leidėją arba "".
-func signer(file string) string {
+// signer grąžina Authenticode parašo leidėją, "" jei failas nepasirašytas, arba klaidą, jei parašas yra, bet negalioja.
+func signer(file string) (string, error) {
+	has, err := hasSignature(file)
+	if err != nil || !has {
+		return "", err
+	}
+	for i := 0; i < 10; i++ { // ką tik įrašytą failą gali būti užėmusi antivirusinė
+		if s := verifiedSigner(file); s != "" {
+			return s, nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return "", errors.New("nepavyko patikrinti programos parašo")
+}
+
+// hasSignature žiūri PE antraštę: ar yra sertifikatų lentelė.
+func hasSignature(file string) (bool, error) {
+	f, err := pe.Open(file)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	switch h := f.OptionalHeader.(type) {
+	case *pe.OptionalHeader64:
+		return h.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].Size > 0, nil
+	case *pe.OptionalHeader32:
+		return h.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY].Size > 0, nil
+	}
+	return false, errors.New("nesuprastas .exe formatas")
+}
+
+func verifiedSigner(file string) string {
 	name, err := windows.UTF16PtrFromString(file)
 	if err != nil {
 		return ""

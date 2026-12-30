@@ -129,8 +129,8 @@ func TestSwapKeepsPublisher(t *testing.T) {
 	if edge == "" {
 		t.Skip("no signed sample")
 	}
-	if s := signer(edge); s != "Microsoft Corporation" {
-		t.Fatalf("signer %q", s)
+	if s, err := signer(edge); s != "Microsoft Corporation" {
+		t.Fatalf("signer %q %v", s, err)
 	}
 	b, _ := os.ReadFile(edge)
 	exe := filepath.Join(t.TempDir(), "a.exe")
@@ -144,7 +144,14 @@ func TestSwapKeepsPublisher(t *testing.T) {
 	b[len(b)/2] ^= 1
 	bad := filepath.Join(t.TempDir(), "b.exe")
 	os.WriteFile(bad, b, 0o755)
-	if signer(bad) != "" {
-		t.Error("tampered file trusted")
+	if s, err := signer(bad); err == nil {
+		t.Error("tampered file trusted", s)
+	}
+	if swapExe(bad, b) == nil {
+		t.Error("unverifiable exe treated as unsigned")
+	}
+	self, _ := os.Executable()
+	if s, err := signer(self); s != "" || err != nil {
+		t.Error("unsigned file", s, err)
 	}
 }

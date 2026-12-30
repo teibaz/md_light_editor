@@ -1,10 +1,9 @@
 # Tikra programa tikrame Windows: atidarymas, redagavimas, įrašymas, atsinaujinimas iš vietinio serverio.
-# python tests/windows_e2e.py <nauja.exe> <sena.exe su 127.0.0.1:8765 adresais> <nauja versija>
+# python tests/windows_e2e.py <nauja.exe> <sena.exe> <nauja versija> <leidimo MDLite.exe>; pirmi du surinkti su derinimo prievadu, žr. build.yml
 import hashlib, http.server, json, os, pathlib, shutil, subprocess, sys, threading, time
 from playwright.sync_api import sync_playwright
 new, old, ver = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve(), sys.argv[3]
 W = pathlib.Path('e2e').resolve(); shutil.rmtree(W, ignore_errors=True); (W / 'img').mkdir(parents=True)
-os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = '--remote-debugging-port=9333'
 os.environ['LOCALAPPDATA'] = str(W / 'data')
 exe, doc = W / 'MDLite.exe', W / 'bandymas ąč.md'
 shutil.copy(old, exe)
@@ -76,4 +75,13 @@ ok('closes cleanly', until(lambda: b'MDLite.exe' not in subprocess.run(['tasklis
 p2 = subprocess.Popen([str(exe), str(doc)])
 ok('old exe removed on next start', until(lambda: not list(W.glob('*.old-*'))), [x.name for x in W.iterdir()])
 subprocess.run(['taskkill', '/F', '/IM', 'MDLite.exe'], capture_output=True)
+# Leidimui skirtas failas: be derinimo prievado, tad tikrinam langą ir ekrano nuotrauką.
+time.sleep(2); shutil.copy(sys.argv[4], exe); p3 = subprocess.Popen([str(exe), str(doc)])
+title = lambda: subprocess.run(['powershell', '-c', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-Process MDLite).MainWindowTitle'], capture_output=True, encoding='utf-8').stdout.strip()
+ok('release exe shows document', until(lambda: title() == 'bandymas ąč.md – MDLite'), title())
+time.sleep(4)
+from PIL import ImageGrab
+ImageGrab.grab().save(W / 'release.png')
+subprocess.run(['taskkill', '/IM', 'MDLite.exe'], capture_output=True)
+ok('release exe closes', until(lambda: p3.poll() == 0), p3.poll())
 sys.exit(1 if fails else 0)
