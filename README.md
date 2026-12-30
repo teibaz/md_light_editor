@@ -15,11 +15,9 @@ Lengvas Markdown skaitytuvas ir redaktorius: vienas `MDLite.exe`, be diegimo. Re
 
 ### Naujos versijos išleidimas
 
-```sh
-git tag v1.2.3 && git push origin v1.2.3
-```
+[Actions → build → *Run workflow*](https://github.com/teibaz/md_light_editor/actions/workflows/build.yml), įrašyti versiją (pvz., `1.2.0`). Arba žyma: `git tag v1.2.0 && git push origin v1.2.0`.
 
-GitHub Actions (`.github/workflows/build.yml`) surenka programą, patikrina ją tikrame Windows, pasirašo (kai SignPath sukonfigūruotas) ir paskelbia leidimą. Programos jį pamato pačios.
+GitHub Actions surenka programą, patikrina ją tikrame Windows, pasirašo (kai SignPath sukonfigūruotas) ir paskelbia leidimą. Programos jį pamato pačios.
 
 ### Surinkimas
 

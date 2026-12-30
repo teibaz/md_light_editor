@@ -50,7 +50,7 @@ func checkUpdate() release {
 	if err != nil {
 		return release{Err: err.Error()}
 	}
-	r.Newer = newer(r.Version, version)
+	r.Newer = r.asset != "" && newer(r.Version, version) // leidimas be failo dar nebaigtas
 	return r
 }
 
@@ -116,7 +116,7 @@ func installUpdate() string {
 		return r.Err
 	}
 	if !r.Newer {
-		return "naujesnės versijos nėra"
+		return "naujesnės versijos dar nėra"
 	}
 	if !strings.HasPrefix(r.asset, assetBase) || len(r.digest) != 64 || r.size <= 0 || r.size > maxDownload {
 		return "leidime trūksta MDLite.exe arba jo kontrolinės sumos"
