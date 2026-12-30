@@ -240,12 +240,12 @@ func verifiedSigner(file string) string {
 	param := crypt32.NewProc("CryptMsgGetParam")
 	var n uint32
 	const signerCertInfo = 7
-	param.Call(uintptr(m), signerCertInfo, 0, 0, ptr(&n))
+	param.Call(uintptr(m), signerCertInfo, 0, 0, uintptr(unsafe.Pointer(&n)))
 	if n == 0 {
 		return ""
 	}
 	info := make([]uint64, n/8+1)
-	if ok, _, _ := param.Call(uintptr(m), signerCertInfo, 0, ptr(&info[0]), ptr(&n)); ok == 0 {
+	if ok, _, _ := param.Call(uintptr(m), signerCertInfo, 0, uintptr(unsafe.Pointer(&info[0])), uintptr(unsafe.Pointer(&n))); ok == 0 {
 		return ""
 	}
 	cert, err := windows.CertFindCertificateInStore(store, windows.X509_ASN_ENCODING|windows.PKCS_7_ASN_ENCODING, 0, windows.CERT_FIND_SUBJECT_CERT, unsafe.Pointer(&info[0]), nil)
@@ -256,6 +256,17 @@ func verifiedSigner(file string) string {
 	var buf [512]uint16
 	windows.CertGetNameString(cert, windows.CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nil, &buf[0], uint32(len(buf)))
 	return windows.UTF16ToString(buf[:])
+}
+
+var winhttp = windows.NewLazySystemDLL("winhttp.dll")
+
+//go:uintptrescapes
+func httpCall(name string, a ...uintptr) (uintptr, error) {
+	r, _, e := winhttp.NewProc(name).Call(a...)
+	if r == 0 {
+		return 0, fmt.Errorf("nepavyko prisijungti prie serverio (%v)", e)
+	}
+	return r, nil
 }
 
 // httpGet naudoja Windows WinHTTP: sistemos proxy, sertifikatai, ir .exe nedidėja.
@@ -272,22 +283,14 @@ func httpGet(link string, limit int64) ([]byte, error) {
 	if p, err := strconv.Atoi(u.Port()); err == nil {
 		port = uintptr(p)
 	}
-	dll := windows.NewLazySystemDLL("winhttp.dll")
-	call := func(name string, a ...uintptr) (uintptr, error) {
-		r, _, e := dll.NewProc(name).Call(a...)
-		if r == 0 {
-			return 0, fmt.Errorf("nepavyko prisijungti prie %s (%v)", u.Host, e)
-		}
-		return r, nil
-	}
-	closeH := dll.NewProc("WinHttpCloseHandle")
-	ses, err := call("WinHttpOpen", ptr(u16("MDLite/"+version)), 4, 0, 0, 0)
+	closeH := winhttp.NewProc("WinHttpCloseHandle")
+	ses, err := httpCall("WinHttpOpen", uintptr(unsafe.Pointer(u16("MDLite/"+version))), 4, 0, 0, 0)
 	if err != nil {
 		return nil, err
 	}
 	defer closeH.Call(ses)
-	call("WinHttpSetTimeouts", ses, 10000, 10000, 15000, 30000)
-	con, err := call("WinHttpConnect", ses, ptr(u16(u.Hostname())), port, 0)
+	httpCall("WinHttpSetTimeouts", ses, 10000, 10000, 15000, 30000)
+	con, err := httpCall("WinHttpConnect", ses, uintptr(unsafe.Pointer(u16(u.Hostname()))), port, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -296,19 +299,19 @@ func httpGet(link string, limit int64) ([]byte, error) {
 	if secure {
 		flags = 0x00800000
 	}
-	req, err := call("WinHttpOpenRequest", con, ptr(u16("GET")), ptr(u16(u.RequestURI())), 0, 0, 0, flags)
+	req, err := httpCall("WinHttpOpenRequest", con, uintptr(unsafe.Pointer(u16("GET"))), uintptr(unsafe.Pointer(u16(u.RequestURI()))), 0, 0, 0, flags)
 	if err != nil {
 		return nil, err
 	}
 	defer closeH.Call(req)
-	if _, err = call("WinHttpSendRequest", req, 0, 0, 0, 0, 0, 0); err != nil {
+	if _, err = httpCall("WinHttpSendRequest", req, 0, 0, 0, 0, 0, 0); err != nil {
 		return nil, err
 	}
-	if _, err = call("WinHttpReceiveResponse", req, 0); err != nil {
+	if _, err = httpCall("WinHttpReceiveResponse", req, 0); err != nil {
 		return nil, err
 	}
 	var status, n uint32 = 0, 4
-	if _, err = call("WinHttpQueryHeaders", req, 19|0x20000000, 0, ptr(&status), ptr(&n), 0); err != nil {
+	if _, err = httpCall("WinHttpQueryHeaders", req, 19|0x20000000, 0, uintptr(unsafe.Pointer(&status)), uintptr(unsafe.Pointer(&n)), 0); err != nil {
 		return nil, err
 	}
 	switch {
@@ -320,7 +323,7 @@ func httpGet(link string, limit int64) ([]byte, error) {
 	var out []byte
 	buf := make([]byte, 64<<10)
 	for {
-		if _, err = call("WinHttpReadData", req, ptr(&buf[0]), uintptr(len(buf)), ptr(&n)); err != nil {
+		if _, err = httpCall("WinHttpReadData", req, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), uintptr(unsafe.Pointer(&n))); err != nil {
 			return nil, err
 		}
 		if n == 0 {

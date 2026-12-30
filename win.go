@@ -75,7 +75,8 @@ func u16(s string) *uint16 {
 	}
 	return p
 }
-func ptr[T any](p *T) uintptr { return uintptr(unsafe.Pointer(p)) }
+// Rodyklės į Windows funkcijas perduodamos tik kaip uintptr(unsafe.Pointer(x)) pačiame Call(...) sąraše:
+// tik taip Go garantuoja, kad atmintis nebus perkelta ar atlaisvinta, kol funkcija ja naudojasi.
 func post(m uint32)           { pPostMessage.Call(hwnd, uintptr(m), 0, 0) }
 
 func createWindow() uintptr {
@@ -85,18 +86,18 @@ func createWindow() uintptr {
 	cls := u16("MDLiteWindow")
 	wc := wndClassEx{proc: syscall.NewCallback(wndProc), instance: inst, icon: icon, iconSm: icon, cursor: cursor, className: cls}
 	wc.size = uint32(unsafe.Sizeof(wc))
-	user32.NewProc("RegisterClassExW").Call(ptr(&wc))
+	user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&wc)))
 
 	x, y := uintptr(0x80000000), uintptr(0x80000000)
 	w, h := st.W, st.H
 	r := rect{st.X, st.Y, st.X + st.W, st.Y + st.H}
-	mon, _, _ := user32.NewProc("MonitorFromRect").Call(ptr(&r), 0)
+	mon, _, _ := user32.NewProc("MonitorFromRect").Call(uintptr(unsafe.Pointer(&r)), 0)
 	if st.X != -1 && mon != 0 {
 		x, y = uintptr(st.X), uintptr(st.Y)
 	} else if dpi, _, _ := user32.NewProc("GetDpiForSystem").Call(); dpi > 96 && st.X == -1 {
 		w, h = w*int32(dpi)/96, h*int32(dpi)/96
 	}
-	hw, _, _ := user32.NewProc("CreateWindowExW").Call(0, ptr(cls), ptr(u16(appName)), 0x00CF0000|0x02000000,
+	hw, _, _ := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(u16(appName))), 0x00CF0000|0x02000000,
 		x, y, uintptr(w), uintptr(h), 0, 0, inst, 0)
 	if hw == 0 {
 		messageBox("Nepavyko sukurti lango.", mbIconError)
@@ -128,12 +129,12 @@ func messageLoop() {
 	get, tr, dis := user32.NewProc("GetMessageW"), user32.NewProc("TranslateMessage"), user32.NewProc("DispatchMessageW")
 	var m msg
 	for {
-		r, _, _ := get.Call(ptr(&m), 0, 0, 0)
+		r, _, _ := get.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(r) <= 0 {
 			return
 		}
-		tr.Call(ptr(&m))
-		dis.Call(ptr(&m))
+		tr.Call(uintptr(unsafe.Pointer(&m)))
+		dis.Call(uintptr(unsafe.Pointer(&m)))
 	}
 }
 
@@ -164,9 +165,9 @@ func wndProc(h uintptr, m uint32, w, l uintptr) uintptr {
 		return 0
 	case wmEraseBkgnd:
 		var r rect
-		user32.NewProc("GetClientRect").Call(h, ptr(&r))
+		user32.NewProc("GetClientRect").Call(h, uintptr(unsafe.Pointer(&r)))
 		b, _, _ := gdi32.NewProc("CreateSolidBrush").Call(bgColor())
-		user32.NewProc("FillRect").Call(w, ptr(&r), b)
+		user32.NewProc("FillRect").Call(w, uintptr(unsafe.Pointer(&r)), b)
 		gdi32.NewProc("DeleteObject").Call(b)
 		return 1
 	case wmGetMinMaxInfo:
@@ -210,24 +211,24 @@ func setDark(on bool) {
 	if on {
 		v = 1
 	}
-	dwmapi.NewProc("DwmSetWindowAttribute").Call(hwnd, 20, ptr(&v), 4)
+	dwmapi.NewProc("DwmSetWindowAttribute").Call(hwnd, 20, uintptr(unsafe.Pointer(&v)), 4)
 	if web != nil && web.GetController() != nil {
 		c := bgColor()
 		web.SetBackgroundColour(uint8(c), uint8(c>>8), uint8(c>>16), 255)
 	}
 }
 
-func setTitle(s string) { user32.NewProc("SetWindowTextW").Call(hwnd, ptr(u16(s))) }
+func setTitle(s string) { user32.NewProc("SetWindowTextW").Call(hwnd, uintptr(unsafe.Pointer(u16(s)))) }
 
 func messageBox(text string, flags uintptr) int {
-	r, _, _ := user32.NewProc("MessageBoxW").Call(hwnd, ptr(u16(text)), ptr(u16(appName)), flags)
+	r, _, _ := user32.NewProc("MessageBoxW").Call(hwnd, uintptr(unsafe.Pointer(u16(text))), uintptr(unsafe.Pointer(u16(appName))), flags)
 	return int(r) // 6 taip, 7 ne, 2 atšaukti
 }
 
 func readPlacement() {
 	var p windowPlacement
 	p.length = uint32(unsafe.Sizeof(p))
-	if r, _, _ := user32.NewProc("GetWindowPlacement").Call(hwnd, ptr(&p)); r != 0 {
+	if r, _, _ := user32.NewProc("GetWindowPlacement").Call(hwnd, uintptr(unsafe.Pointer(&p))); r != 0 {
 		st.Max = p.showCmd == 3
 		st.X, st.Y, st.W, st.H = p.normal.L, p.normal.T, p.normal.R-p.normal.L, p.normal.B-p.normal.T
 	}
@@ -285,7 +286,7 @@ func fileDialog(saving bool, def string) string {
 	} else {
 		o.flags |= 0x1000 | 0x800
 	}
-	r, _, _ := comdlg32.NewProc(name).Call(ptr(&o))
+	r, _, _ := comdlg32.NewProc(name).Call(uintptr(unsafe.Pointer(&o)))
 	if r == 0 {
 		return ""
 	}
@@ -293,7 +294,7 @@ func fileDialog(saving bool, def string) string {
 }
 
 func shellOpen(target string) {
-	shell32.NewProc("ShellExecuteW").Call(hwnd, ptr(u16("open")), ptr(u16(target)), 0, 0, 1)
+	shell32.NewProc("ShellExecuteW").Call(hwnd, uintptr(unsafe.Pointer(u16("open"))), uintptr(unsafe.Pointer(u16(target))), 0, 0, 1)
 }
 
 func reveal(p string) {

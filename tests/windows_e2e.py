@@ -31,6 +31,11 @@ def until(f, t=30):
         time.sleep(.3)
     return None
 until.err = None
+import atexit
+@atexit.register
+def crash():
+    f = W / 'stderr.txt'
+    if f.exists() and f.stat().st_size: print('STDERR', f.read_text(errors='replace')[:6000])
 with sync_playwright() as p:
     def attach():
         def f():
@@ -47,7 +52,7 @@ with sync_playwright() as p:
             print(subprocess.run(['powershell', '-c', "Get-CimInstance Win32_Process | ? { $_.Name -match 'MDLite|webview2' } | % { $_.Name + ' ' + $_.CommandLine.Substring(0, [Math]::Min(700, $_.CommandLine.Length)) }"], capture_output=True, text=True).stdout)
             sys.exit(1)
         return g
-    t = time.time(); proc = subprocess.Popen([str(exe), str(doc)]); g = attach(); print('started in %.1fs' % (time.time() - t))
+    t = time.time(); log = open(W / 'stderr.txt', 'wb'); proc = subprocess.Popen([str(exe), str(doc)], stderr=log); g = attach(); print('started in %.1fs' % (time.time() - t))
     q = g.evaluate
     ok('document shown', q("document.querySelector('#doc h1').textContent") == 'Labas')
     ok('local image', until(lambda: q("document.querySelector('#doc img').naturalWidth") == 40))
