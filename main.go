@@ -9,6 +9,7 @@ import (
 	"embed"
 	"encoding/json"
 	"io"
+	"log"
 	"mime"
 	"net/url"
 	"os"
@@ -67,6 +68,7 @@ var (
 	hwnd    uintptr
 	web     *edge.Chromium
 	loaded  bool
+	closing bool
 	dirty   bool
 	st      state
 	dataDir string
@@ -122,6 +124,13 @@ func main() {
 		web.AdditionalBrowserArgs = []string{browserArgs}
 	}
 	web.SetErrorCallback(func(err error) {
+		log.Print("webview2: ", err)
+		if loaded {
+			return // smulki klaida neturi uždaryti programos su neįrašytu tekstu
+		}
+		if closing {
+			os.Exit(0) // langas uždarytas dar nespėjus pasileisti
+		}
 		messageBox("Nepavyko paleisti WebView2: "+err.Error()+
 			"\n\nJei WebView2 neįdiegtas, atsisiųskite jį iš Microsoft:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703", mbIconError)
 		os.Exit(1)

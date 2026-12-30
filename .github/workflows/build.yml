@@ -70,7 +70,7 @@ jobs:
   stress: # 100 paleidimų: retos atminties klaidos vienu bandymu nepasimato
     needs: build
     runs-on: windows-latest
-    strategy: { matrix: { part: [1, 2, 3, 4, 5] } }
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5] } }
     env: { PYTHONUTF8: 1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

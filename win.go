@@ -188,6 +188,7 @@ func wndProc(h uintptr, m uint32, w, l uintptr) uintptr {
 			web.Eval("__close()")
 			return 0
 		}
+		closing = true
 		saveState()
 		user32.NewProc("DestroyWindow").Call(h)
 		return 0

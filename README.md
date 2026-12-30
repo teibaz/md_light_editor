@@ -28,7 +28,7 @@ cd ui && npm ci && npm run build && cd ..   # sąsaja -> assets/
 
 - `main.go` – failai, stebėjimas, saugumas; `win.go` – langas, dialogai, .md susiejimas; `text.go` – koduotės; `update.go` – atnaujinimas
 - `ui/md.js` – sintaksė; `ui/app.js` – redaktorius, peržiūra, pakeitimų žymėjimas
-- `third_party/go-webview2` – MIT biblioteka su trimis pataisymais (pažymėti `MDLite patch`)
+- `third_party/go-webview2` – MIT biblioteka su pataisymais (pažymėti `MDLite patch`)
 - `tests/ui_test.py` – sąsajos testai naršyklėje; `main_test.go`, `tests/windows_e2e.py` ir `tests/windows_stress.py` – testai Windows aplinkoje
 - `release/MDLite.exe` – versijos, su kuria darytas paskutinis įkėlimas, kopija; naujausia visada yra tarp [leidimų](https://github.com/teibaz/md_light_editor/releases/latest)
 - `THIRD-PARTY-LICENSES.txt` – įdėtų bibliotekų licencijos (`python3 ui/licenses.py`)

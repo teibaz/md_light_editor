@@ -148,8 +148,7 @@ func (e *Chromium) ShuttingDown() {
 }
 
 func (e *Chromium) errorCallback(err error) {
-	e.globalErrorCallback(err)
-	os.Exit(1)
+	e.globalErrorCallback(err) // MDLite patch: no os.Exit here, the callback decides
 }
 
 func (e *Chromium) SetErrorCallback(callback func(error)) {
@@ -476,7 +475,8 @@ func (e *Chromium) PermissionRequested(_ *ICoreWebView2, args *iCoreWebView2Perm
 func (e *Chromium) WebResourceRequested(sender *ICoreWebView2, args *ICoreWebView2WebResourceRequestedEventArgs) uintptr {
 	req, err := args.GetRequest()
 	if err != nil {
-		log.Fatal(err)
+		e.errorCallback(err) // MDLite patch: was log.Fatal
+		return 0
 	}
 	defer req.Release()
 
