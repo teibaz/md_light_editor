@@ -1,0 +1,8 @@
+* -text
+*.exe binary
+*.gz binary
+*.syso binary
+*.ico binary
+vendor/** linguist-vendored
+third_party/** linguist-vendored
+assets/** linguist-generated

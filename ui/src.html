@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<title>MDLite</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="bar">
+  <div class="grp">
+    <button id="bOpen" title="Atidaryti (Ctrl+O)">Atidaryti</button>
+    <button id="bSave" title="Įrašyti (Ctrl+S)">Įrašyti</button>
+  </div>
+  <div id="modes" role="group" aria-label="Rodinys">
+    <button data-mode="source" title="Tik kodas (Ctrl+1)">Kodas</button>
+    <button data-mode="split" title="Kodas ir vaizdas greta (Ctrl+2)">Greta</button>
+    <button data-mode="view" title="Tik vaizdas (Ctrl+3)">Vaizdas</button>
+  </div>
+  <div class="grp end">
+    <button id="bDiff" title="Žymėti, kas pasikeitė nuo paskutinio įrašymo (Ctrl+D)">Pakeitimai<span id="nDiff"></span></button>
+    <button id="bMenu" title="Daugiau" aria-label="Daugiau" aria-haspopup="menu">⋯</button>
+  </div>
+</header>
+<div id="menu" role="menu" hidden></div>
+<div id="note" hidden><span></span><button id="noteA"></button><button id="noteB"></button></div>
+<main id="main">
+  <section id="src"></section>
+  <div id="grip" role="separator" aria-orientation="vertical"></div>
+  <section id="view" tabindex="0"><article id="doc"></article></section>
+</main>
+<div id="find" hidden><input type="text" placeholder="Ieškoti" aria-label="Ieškoti" spellcheck="false"><span></span><button data-d="-1" title="Ankstesnis (Shift+Enter)">↑</button><button data-d="1" title="Kitas (Enter)">↓</button><button data-d="0" title="Užverti (Esc)">×</button></div>
+<footer id="foot"><span id="fPath"></span><span id="fPos"></span><span id="fWords"></span><span id="fEnc"></span></footer>
+<div id="zoom" hidden><div></div></div>
+<script src="app.js"></script>
+</body>
+</html>
