@@ -27,9 +27,9 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - run: npm ci && npm audit && npm run build
         working-directory: ui
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
-        env: { GOOS: windows, GOFLAGS: -mod=mod }
-        continue-on-error: true
+      - run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          GOOS=windows "$(go env GOPATH)/bin/govulncheck" ./...
       - run: |
           mkdir out test
           ./build.sh "$V" out/MDLite.exe
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
       - run: tests\unit.exe "-test.v"
-      - run: pip install playwright==1.55.0
+      - run: pip install playwright==1.55.0 pillow
       - run: python tests/windows_e2e.py MDLite/MDLite.exe tests/old.exe ${{ needs.build.outputs.version }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

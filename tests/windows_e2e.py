@@ -41,7 +41,12 @@ with sync_playwright() as p:
                     if 'mdlite' in g.url and g.evaluate("!!document.querySelector('#doc h1')"): return g
             b.close()
         g = until(f, 60)
-        if not g: print('attach', until.err); sys.exit(1)
+        if not g:
+            print('attach', until.err)
+            from PIL import ImageGrab
+            ImageGrab.grab().save(W / 'desktop.png')
+            print(subprocess.run(['powershell', '-c', "Get-CimInstance Win32_Process | ? { $_.Name -match 'MDLite|webview2' } | % { $_.Name + ' ' + $_.CommandLine.Substring(0, [Math]::Min(700, $_.CommandLine.Length)) }"], capture_output=True, text=True).stdout)
+            sys.exit(1)
         return g
     t = time.time(); proc = subprocess.Popen([str(exe), str(doc)]); g = attach(); print('started in %.1fs' % (time.time() - t))
     q = g.evaluate
