@@ -20,3 +20,7 @@ go build -mod=vendor -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o
 - `tests/ui_test.py` – sąsajos testai naršyklėje
 - `rsrc_windows_amd64.syso` – ikona ir manifestas: `rsrc -arch amd64 -manifest app.manifest -ico app.ico -o rsrc_windows_amd64.syso`
 - `THIRD-PARTY-LICENSES.txt` – įdėtų bibliotekų licencijos
+
+## Licencija
+
+[MIT](LICENSE). Įdėtų bibliotekų licencijos: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) (atnaujinama su `python3 ui/licenses.py`).

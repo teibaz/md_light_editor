@@ -1,14 +1,13 @@
 {
-  "name": "ui",
+  "name": "mdlite-ui",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "node build.mjs"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.5.3",
@@ -19,13 +18,10 @@
     "@lezer/highlight": "^1.2.5",
     "@vscode/markdown-it-katex": "^1.1.2",
     "dompurify": "^3.5.2",
-    "esbuild": "^0.28.2",
     "highlight.js": "^11.13.0",
     "katex": "^0.19.5",
     "markdown-it": "^15.3.0",
     "markdown-it-abbr": "^2.0.2",
-    "markdown-it-anchor": "^10.1.1",
-    "markdown-it-attrs": "^5.0.1",
     "markdown-it-container": "^4.0.0",
     "markdown-it-deflist": "^4.0.1",
     "markdown-it-emoji": "^3.1.1",
@@ -35,5 +31,14 @@
     "markdown-it-sub": "^2.0.0",
     "markdown-it-sup": "^2.0.0",
     "mermaid": "^13.0.0"
+  },
+  "private": true,
+  "overrides": {
+    "@vscode/markdown-it-katex": {
+      "katex": "$katex"
+    }
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }
